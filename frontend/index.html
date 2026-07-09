@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytic Scale - Profile Dashboard</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --panel-bg: #151e2e;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --blur-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-light); padding: 2rem; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--card-bg); flex-shrink: 0; }
+        .controls { display: flex; gap: 1rem; align-items: center; }
+        select, input { background: var(--card-bg); color: var(--text-light); border: 1px solid #334155; padding: 0.5rem 1rem; border-radius: 6px; outline: none; cursor: pointer; }
+        input::placeholder { color: var(--text-muted); }
+        .main-layout { display: flex; gap: 2rem; flex-grow: 1; overflow: hidden; }
+        .analytics-panel { width: 300px; background: var(--panel-bg); border-radius: 12px; padding: 1.5rem; overflow-y: auto; flex-shrink: 0; border: 1px solid var(--card-bg); display: flex; flex-direction: column; gap: 1.5rem; }
+        .analytics-panel h2 { font-size: 1.1rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; border-bottom: 1px solid #334155; padding-bottom: 0.5rem; }
+        .stat-box { background: var(--card-bg); padding: 1rem; border-radius: 8px; text-align: center; }
+        .stat-box .value { font-size: 2rem; font-weight: bold; color: var(--accent); }
+        .stat-box .label { font-size: 0.8rem; color: var(--text-muted); }
+        .tag-cloud { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .filter-tag { font-size: 0.8rem; background: rgba(59, 130, 246, 0.1); border: 1px solid var(--accent); padding: 0.3rem 0.6rem; border-radius: 15px; color: #93c5fd; cursor: pointer; transition: all 0.2s; }
+        .filter-tag:hover, .filter-tag.active { background: var(--accent); color: white; }
+        .grid-area { flex-grow: 1; overflow-y: auto; padding-right: 0.5rem; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.5rem; }
+        .card { background: var(--card-bg); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); transition: transform 0.2s ease; display: flex; flex-direction: column; }
+        .card:hover { transform: translateY(-4px); }
+        .img-container { position: relative; width: 100%; padding-top: 125%; background: #0f172a; overflow: hidden; }
+        .img-container img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.5s ease-in, filter 0.3s ease; opacity: 0; }
+        .img-container img.loaded { opacity: 1; }
+        .blur-active .img-container img.loaded { filter: blur(12px) grayscale(50%); opacity: 0.8; transform: scale(1.1); }
+        .premium-overlay { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(15, 23, 42, 0.85); padding: 0.8rem 1.5rem; border-radius: 8px; font-size: 0.85rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; border: 1px solid var(--accent); color: var(--accent); pointer-events: none; text-align: center; width: 80%; z-index: 10; }
+        .blur-active .premium-overlay { display: block; }
+        @keyframes shimmer { 0% { background-position: -468px 0; } 100% { background-position: 468px 0; } }
+        .skeleton-bg { background: #1e293b; background-image: linear-gradient(to right, #1e293b 0%, #334155 20%, #1e293b 40%, #1e293b 100%); background-repeat: no-repeat; background-size: 800px 100%; animation: shimmer 1.5s linear infinite forwards; position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .img-container img.loaded + .skeleton-bg { display: none; }
+        .card-content { padding: 1.2rem; display: flex; flex-direction: column; flex-grow: 1; }
+        .card-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+        .age-badge { font-size: 0.85rem; background: var(--bg-dark); border: 1px solid #334155; padding: 0.1rem 0.5rem; border-radius: 4px; font-weight: 500; color: var(--text-muted); }
+        .card-bio { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem; flex-grow: 1; }
+        .descriptors { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: auto; border-top: 1px solid #334155; padding-top: 0.8rem; }
+        .tag { font-size: 0.7rem; background: rgba(255,255,255,0.05); padding: 0.2rem 0.4rem; border-radius: 4px; color: #cbd5e1; }
+        .loader { display: none; margin: 2rem auto; border: 3px solid rgba(255,255,255,0.1); border-top: 3px solid var(--accent); border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>Analytic Scale <span style="font-size: 0.9rem; color: var(--accent); font-weight: normal;">| Core Engine</span></h1>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem;" id="sys-status">Status: Aguardando Inicialização...</p>
+        </div>
+        <div class="controls">
+            <input type="text" id="search-input" placeholder="Buscar na base local..." style="width: 250px;">
+            <select id="tier-select">
+                <option value="free">Tier Free (Dados Protegidos)</option>
+                <option value="premium">Tier Premium (Payload Integral)</option>
+            </select>
+            <button onclick="fetchProfiles()" style="padding: 0.5rem 1rem; background: var(--accent); border: none; border-radius: 6px; color: white; cursor: pointer; font-weight: bold;">Recarregar Server</button>
+        </div>
+    </div>
+    <div class="main-layout">
+        <div class="analytics-panel">
+            <div>
+                <h2>Métricas Base</h2>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                    <div class="stat-box">
+                        <div class="value" id="stat-total">0</div>
+                        <div class="label">Perfis Indexados</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="value" id="stat-avg-age">0</div>
+                        <div class="label">Idade Média</div>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <h2>Clusters de Interesse (Tags)</h2>
+                <div class="tag-cloud" id="analytics-tags"></div>
+            </div>
+             <div>
+                <h2>Engine de Render</h2>
+                <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.5;">
+                    Imagens renderizadas usando <strong>Intersection Observer</strong>.
+                    Estado do BD protegido via <strong>SSR (FastAPI)</strong>.
+                </p>
+            </div>
+        </div>
+        <div class="grid-area">
+            <div class="loader" id="loader"></div>
+            <div class="grid" id="profile-grid"></div>
+        </div>
+    </div>
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000/api/profiles';
+        let currentProfiles = [];
+        let activeTagFilter = null;
+        
+        const imageObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const img = entry.target;
+                    const src = img.getAttribute('data-src');
+                    if (!src) return;
+                    const tempImage = new Image();
+                    tempImage.onload = () => { img.src = src; img.classList.add('loaded'); };
+                    tempImage.src = src;
+                    observer.unobserve(img);
+                }
+            });
+        }, { rootMargin: '50px', threshold: 0.1 });
+
+        async function fetchProfiles() {
+            const grid = document.getElementById('profile-grid');
+            const loader = document.getElementById('loader');
+            const tier = document.getElementById('tier-select').value;
+            const status = document.getElementById('sys-status');
+            
+            grid.innerHTML = '';
+            loader.style.display = 'block';
+            status.innerText = 'Consultando API (FastAPI)...';
+            
+            try {
+                const startTime = performance.now();
+                const response = await fetch(`${API_BASE}?user_tier=${tier}`);
+                const data = await response.json();
+                const endTime = performance.now();
+                
+                if(data.status === 'success') {
+                    currentProfiles = data.data; 
+                    activeTagFilter = null; 
+                    document.getElementById('search-input').value = '';
+                    
+                    updateAnalytics(currentProfiles);
+                    renderGrid(currentProfiles);
+                    status.innerText = `Req. concluída em ${(endTime - startTime).toFixed(0)}ms | Engine SSR: ${data.tier_executed.toUpperCase()}`;
+                }
+            } catch (error) {
+                console.error("Erro:", error);
+                status.innerText = 'Erro crítico de conexão com o Banco/API.';
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+        
+        function updateAnalytics(profiles) {
+            document.getElementById('stat-total').innerText = profiles.length;
+            const validAges = profiles.map(p => p.age).filter(a => a > 0);
+            const avgAge = validAges.length > 0 ? (validAges.reduce((a, b) => a + b, 0) / validAges.length).toFixed(0) : 0;
+            document.getElementById('stat-avg-age').innerText = avgAge;
+            
+            const tagCounts = {};
+            profiles.forEach(p => {
+                p.descriptors.forEach(d => {
+                    const tagName = d.name;
+                    tagCounts[tagName] = (tagCounts[tagName] || 0) + 1;
+                });
+            });
+            
+            const tagsContainer = document.getElementById('analytics-tags');
+            tagsContainer.innerHTML = '';
+            
+            if(Object.keys(tagCounts).length === 0) {
+                 tagsContainer.innerHTML = '<span style="color:var(--text-muted); font-size: 0.8rem;">Nenhum cluster de dados detectado.</span>';
+                 return;
+            }
+            
+            const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
+            
+            sortedTags.forEach(([tagName, count]) => {
+                const tagEl = document.createElement('div');
+                tagEl.className = 'filter-tag';
+                tagEl.innerHTML = `${tagName} <span style="background:var(--bg-dark); padding: 0.1rem 0.3rem; border-radius: 4px; margin-left:4px; font-size:0.7rem;">${count}</span>`;
+                
+                tagEl.addEventListener('click', () => {
+                    if(activeTagFilter === tagName) {
+                        activeTagFilter = null;
+                        document.querySelectorAll('.filter-tag').forEach(el => el.classList.remove('active'));
+                        filterData();
+                    } else {
+                        activeTagFilter = tagName;
+                        document.querySelectorAll('.filter-tag').forEach(el => el.classList.remove('active'));
+                        tagEl.classList.add('active');
+                        filterData();
+                    }
+                });
+                
+                tagsContainer.appendChild(tagEl);
+            });
+        }
+
+        function filterData() {
+             const searchTerm = document.getElementById('search-input').value.toLowerCase();
+             let filtered = currentProfiles;
+             
+             if (searchTerm) {
+                 filtered = filtered.filter(p => {
+                    const bioMatch = p.bio.toLowerCase().includes(searchTerm);
+                    const tagMatch = p.descriptors.some(d => {
+                        const choice = d.choice_selections && d.choice_selections.length > 0 ? d.choice_selections[0].name.toLowerCase() : '';
+                        return d.name.toLowerCase().includes(searchTerm) || choice.includes(searchTerm);
+                    });
+                    return bioMatch || tagMatch;
+                 });
+             }
+             
+             if (activeTagFilter) {
+                  filtered = filtered.filter(p => p.descriptors.some(d => d.name === activeTagFilter));
+             }
+             
+             renderGrid(filtered);
+        }
+
+        function renderGrid(profiles) {
+            const grid = document.getElementById('profile-grid');
+            grid.innerHTML = ''; 
+            
+            if (profiles.length === 0) {
+                 grid.innerHTML = '<p style="color: var(--text-muted); padding: 2rem; grid-column: 1 / -1; text-align:center;">Nenhum ativo de dados corresponde aos parâmetros atuais.</p>';
+                 return;
+            }
+
+            profiles.forEach(p => {
+                const card = document.createElement('div');
+                card.className = `card ${p.blur_active ? 'blur-active' : ''}`;
+                
+                let mainImgUrl = 'https://via.placeholder.com/400x500/1e293b/94a3b8?text=Placeholder+Seguro';
+                if (p.photos && p.photos.length > 0) {
+                     const photo = p.photos[0];
+                     if (photo.url) { mainImgUrl = photo.url; } 
+                     else if (photo.processedFiles && photo.processedFiles.length > 0) { mainImgUrl = photo.processedFiles[0].url; }
+                }
+
+                const tagsHtml = p.descriptors.map(d => {
+                    const choice = d.choice_selections && d.choice_selections.length > 0 ? d.choice_selections[0].name : '';
+                    return `<span class="tag" title="${d.prompt}"><strong>${d.name}</strong>: ${choice}</span>`;
+                }).join('');
+
+                card.innerHTML = `
+                    <div class="img-container">
+                        <img data-src="${mainImgUrl}" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3C/svg%3E" alt="Profile Asset" class="lazy-image" style="z-index: 2">
+                        <div class="skeleton-bg"></div>
+                        <div class="premium-overlay">Conteúdo Protegido SSR</div>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-title">
+                            ${p.name} <span class="age-badge">${p.age} yrs</span>
+                        </div>
+                        <div class="card-bio">${p.bio}</div>
+                        ${tagsHtml ? `<div class="descriptors">${tagsHtml}</div>` : ''}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            
+            document.querySelectorAll('.lazy-image').forEach(img => imageObserver.observe(img));
+        }
+        
+        document.getElementById('search-input').addEventListener('input', filterData);
+        document.getElementById('tier-select').addEventListener('change', fetchProfiles);
+        
+        fetchProfiles();
+    </script>
+</body>
+</html>

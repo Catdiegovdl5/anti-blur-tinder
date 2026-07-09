@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Tinder Anti-Blur",
+  "version": "1.0",
+  "description": "Remove o efeito de desfoque (blur) das imagens no Tinder.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "css": ["styles.css"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ]
+}

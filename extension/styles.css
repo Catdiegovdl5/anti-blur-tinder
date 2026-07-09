@@ -1,0 +1,17 @@
+/* 
+ * styles.css
+ * Injeta CSS agressivo para anular filtros de desfoque.
+ */
+
+/* Seleciona elementos de imagem, divs e backgrounds que possam estar com blur */
+/* Remove qualquer tipo de filtro (CSS ou backdrop) de TODOS os elementos da página e dentro das divs de blur */
+*, *::before, *::after {
+    filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* Garante a opacidade das imagens */
+img, picture, canvas, div[style*="background-image"] {
+    opacity: 1 !important;
+    transform: none !important;
+}
